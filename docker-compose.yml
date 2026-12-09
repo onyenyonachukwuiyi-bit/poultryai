@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: poultryai
+      POSTGRES_USER: poultryai
+      POSTGRES_PASSWORD: poultryai
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+  web:
+    image: nginx:alpine
+    ports: ["8080:80"]
+    volumes: ["./:/usr/share/nginx/html:ro"]
+    depends_on: [db, redis]
+volumes:
+  pgdata:

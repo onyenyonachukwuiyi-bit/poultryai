@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#143f30">
+<title>FieldLens · Edge AI scanner</title><script src="https://cdn.tailwindcss.com">
+
+</script><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"><script src="https://cdn.jsdelivr.net/npm/dexie@4.0.8/dist/dexie.min.js">
+
+</script><script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js">
+
+</script><style>
+body {
+  background:#f5f7f1;
+  color:#17221d;
+  font-family:Inter,system-ui,sans-serif
+}
+.font-display {
+  font-family:ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif
+}
+.tab {
+  background:#e1efbd;
+  color:#173f2f
+}
+.glass {
+  background:#163d2eaa;
+  backdrop-filter:blur(12px)
+}
+.scan {
+  background:linear-gradient(135deg,#789e53,#315e40 48%,#12392e)
+}
+.gridline {
+  background-image:linear-gradient(#ffffff14 1px,transparent 1px),linear-gradient(90deg,#ffffff14 1px,transparent 1px);
+  background-size:38px 38px
+}
+.box {
+  position:absolute;
+  border:2px solid #d8f16c;
+  border-radius:9px
+}
+.box span {
+  position:absolute;
+  top:-25px;
+  left:-2px;
+  background:#d8f16c;
+  color:#183d2b;
+  padding:3px 6px;
+  border-radius:4px;
+  font-size:10px;
+  font-weight:800;
+  white-space:nowrap
+}
+.dot {
+  position:absolute;
+  width:12px;
+  height:12px;
+  border:2px solid #ecff93;
+  background:#143f30;
+  border-radius:50%;
+  box-shadow:0 0 0 4px #d8f16c44
+}
+.slide {
+  animation:rise .3s ease
+}
+@keyframes rise {
+  from {
+  opacity:.4;
+  transform:translateY(16px)
+}
+to {
+  opacity:1;
+  transform:none
+}
+}
+
+</style></head>
+<body>
+<div id="app">
+</div>
+<div id="toast" class="hidden fixed top-5 left-1/2 z-50 -translate-x-1/2 rounded-full bg-[#143f30] px-5 py-3 text-xs font-bold text-white shadow-xl">
+</div><script>
+(()=>{const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],db=window.Dexie?new Dexie('fieldlens-offline'):null;
+if(db)db.version(1).stores({metrics:'++id,mode,createdAt,syncStatus'});
+
+const S={view:'scan',mode:'crop',online:navigator.onLine,model:'loading',saved:0,scan:false,crop:{height:86,canopy:124,stem:18,shoots:8,leaves:34,branches:6,flowers:12,fruits:9,leafArea:68},animal:{tag:'',temp:38.4,heart:82,resp:24,weight:42,bcs:3.5,girth:76}};
+const crop=[['height','Plant height','cm','ruler-vertical',200],['canopy','Canopy spread','cm','arrows-left-right',200],['stem','Stem girth','mm','circle-nodes',100],['shoots','Shoots','count','seedling',100],['leaves','Leaves','count','leaf',100],['branches','Branches','count','code-branch',100],['flowers','Flowers','count','flower',100],['fruits','Fruit / pods','count','apple-whole',100],['leafArea','Leaf area index','%','chart-area',100]],animal=[['temp','Temperature','°C','temperature-half',45],['heart','Heart rate','bpm','heart-pulse',240],['resp','Respiration','bpm','wind',100],['weight','Weight','kg','weight-hanging',200],['bcs','Body condition','/ 5','ranking-star',5],['girth','Girth','cm','ruler-horizontal',150]];
+function toast(x){let t=$('#toast');t.textContent=x;t.classList.remove('hidden');setTimeout(()=>t.classList.add('hidden'),2200)}
+
+function frow(f){let v=S[S.mode][f[0]];
+return `<div class="rounded-2xl border border-slate-100 bg-white p-3 shadow-sm"><div class="flex items-center justify-between gap-2"><div class="flex items-center gap-3"><span class="grid h-9 w-9 place-items-center rounded-xl bg-lime-50 text-[#67902b]"><i class="fa-solid fa-${f[3]}"></i></span><div><p class="text-xs font-bold">${f[1]}</p><p class="text-[10px] text-slate-400">Edge estimate</p></div></div><div class="flex items-center gap-1"><button data-step="${f[0]}" data-dir="-1" class="h-8 w-8 rounded-lg bg-slate-100">−</button><div class="w-14 text-center"><b>${v}</b><small class="block text-[10px] text-slate-400">${f[2]}</small></div><button data-step="${f[0]}" data-dir="1" class="h-8 w-8 rounded-lg bg-slate-100">+</button></div></div><input data-range="${f[0]}" type="range" min="0" max="${f[4]}" step="${f[0]=='bcs'?'.5':'1'}" value="${v}" class="mt-3 w-full accent-[#8bc34a]"></div>`}
+
+function shell(content){$('#app').innerHTML=`<div class="min-h-screen lg:flex"><aside class="hidden w-64 shrink-0 flex-col border-r bg-white p-5 lg:flex"><div class="mb-9 flex items-center gap-3 px-2"><span class="grid h-9 w-9 place-items-center rounded-xl bg-[#143f30] text-[#d8f16c]"><i class="fa-solid fa-crosshairs"></i></span><b class="font-display text-xl">field<span class="text-[#628e29]">lens</span></b></div><div class="mb-6 rounded-2xl bg-[#eef5dc] p-3"><p class="text-[9px] font-black uppercase tracking-widest text-[#668329]">ACTIVE PROJECT</p><b class="mt-1 block text-sm">Green Haven Plot 04</b><small class="text-[10px] text-slate-500">Ogun State · Sync ready</small></div><nav class="space-y-1"><button data-view="scan" class="nav w-full rounded-xl px-3 py-3 text-left text-sm font-bold ${S.view=='scan'?'tab':''}"><i class="fa-solid fa-expand mr-3 w-4"></i>Live scanner</button><button data-view="records" class="nav w-full rounded-xl px-3 py-3 text-left text-sm font-bold ${S.view=='records'?'tab':''}"><i class="fa-solid fa-layer-group mr-3 w-4"></i>Field records <em class="float-right rounded-full bg-orange-100 px-2 text-[10px]">${S.saved}</em></button><button data-view="guide" class="nav w-full rounded-xl px-3 py-3 text-left text-sm font-bold ${S.view=='guide'?'tab':''}"><i class="fa-solid fa-book-open mr-3 w-4"></i>Field guide</button></nav><div class="mt-auto"><div class="rounded-2xl bg-slate-50 p-3 text-xs"><b><i class="fa-solid fa-circle mr-2 text-[8px] ${S.online?'text-green-500':'text-amber-500'}"></i>${S.online?'Online & synced':'Offline mode'}</b><small class="mt-1 block text-[10px] text-slate-400">Local edge model ${S.model=='ready'?'ready':'loading'}</small></div><div class="mt-4 flex items-center gap-3 border-t pt-4"><span class="grid h-9 w-9 place-items-center rounded-full bg-[#d8f16c] text-xs font-black">AO</span><b class="text-xs">Amara Okafor<small class="block text-[10px] font-normal text-slate-400">Field operator</small></b></div></div></aside><main class="min-w-0 flex-1 pb-20 lg:pb-0"><header class="flex h-16 items-center justify-between border-b bg-white px-4 sm:px-8"><b class="font-display text-lg lg:hidden">field<span class="text-[#628e29]">lens</span></b><span class="hidden text-xs text-slate-400 lg:block">Field operations <i class="fa-solid fa-chevron-right mx-2 text-[9px]"></i>${S.view}</span><div class="flex items-center gap-3"><button id="network" class="rounded-full border px-3 py-2 text-[10px] font-black ${S.online?'text-green-700':'text-amber-700'}"><i class="fa-solid fa-${S.online?'cloud-arrow-up':'cloud-slash'} mr-1"></i>${S.online?'SYNCED':'OFFLINE'}</button><button class="grid h-9 w-9 place-items-center rounded-full bg-slate-100"><i class="fa-solid fa-bell"></i></button></div></header>${content}</main><nav class="fixed bottom-0 left-0 right-0 z-20 flex h-16 justify-around border-t bg-white lg:hidden"><button data-view="scan" class="nav text-center text-[10px] font-bold"><i class="fa-solid fa-expand block text-lg"></i>Scan</button><button data-view="records" class="nav text-center text-[10px] font-bold"><i class="fa-solid fa-layer-group block text-lg"></i>Records</button><button data-view="guide" class="nav text-center text-[10px] font-bold"><i class="fa-solid fa-book-open block text-lg"></i>Guide</button></nav></div>`;bind()}
+
+function scan(){let isCrop=S.mode=='crop',fs=isCrop?crop:animal;
+return `<section class="mx-auto max-w-[1450px] p-4 sm:p-8"><div class="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p class="text-[10px] font-black uppercase tracking-[.2em] text-[#71972f]">EDGE AI FIELD KIT · DEMO MODE</p><h1 class="font-display mt-2 text-3xl font-black sm:text-4xl">Capture what matters.</h1><p class="mt-2 max-w-lg text-sm text-slate-500">Point, scan, and collect consistent measurements. Corrections are saved locally for later sync.</p></div><div class="flex rounded-xl bg-slate-200/70 p-1"><button data-mode="crop" class="mode rounded-lg px-4 py-2 text-xs font-black ${isCrop?'bg-white shadow-sm':''}"><i class="fa-solid fa-seedling mr-2 text-[#71972f]"></i>Crop</button><button data-mode="animal" class="mode rounded-lg px-4 py-2 text-xs font-black ${!isCrop?'bg-white shadow-sm':''}"><i class="fa-solid fa-cow mr-2 text-[#71972f]"></i>Animal</button></div></div><div class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_410px]"><div class="overflow-hidden rounded-[28px] bg-[#143f30] shadow-2xl"><div class="gridline scan relative min-h-[390px] overflow-hidden sm:min-h-[520px]"><div class="absolute inset-0 opacity-40" style="background:radial-gradient(ellipse at 50% 20%,#c7d993,transparent 46%),linear-gradient(125deg,transparent 45%,#17472f99 46%,transparent 60%)"></div><div class="absolute left-5 top-5 flex flex-wrap gap-2"><span class="glass rounded-full px-3 py-2 text-[10px] font-bold text-white"><i class="fa-solid fa-location-dot mr-1 text-[#d8f16c]"></i>GPS locked · 6.52°N, 3.38°E</span><span class="glass rounded-full px-3 py-2 text-[10px] font-bold text-white"><i class="fa-solid fa-microchip mr-1 text-[#d8f16c]"></i>Model ${S.model=='ready'?'ready':'loading'}</span></div><div class="absolute right-5 top-5 flex gap-2"><button class="glass grid h-9 w-9 place-items-center rounded-full text-white" onclick="toast('Camera flipped')"><i class="fa-solid fa-camera-rotate"></i></button><button class="glass grid h-9 w-9 place-items-center rounded-full text-white" onclick="toast('Torch toggled')"><i class="fa-solid fa-bolt"></i></button></div>${isCrop?'<div class="box left-[25%] top-[27%] h-[43%] w-[47%]"><span><i class="fa-solid fa-leaf mr-1"></i>PLANT · 96%</span></div><i class="dot left-[38%] top-[40%]"></i><i class="dot left-[57%] top-[35%]"></i><i class="dot left-[50%] top-[51%]"></i><i class="dot left-[65%] top-[58%]"></i><i class="dot left-[43%] top-[63%]"></i>':'<div class="box left-[27%] top-[23%] h-[47%] w-[49%]"><span><i class="fa-solid fa-cow mr-1"></i>ANIMAL · 91%</span></div><span class="absolute left-[40%] top-[36%] rounded bg-[#d8f16c] px-2 py-1 text-[10px] font-black text-[#193928]">TAG? SCAN ID</span>'}<div class="absolute bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-4"><button onclick="toast('Gallery picker ready')" class="grid h-11 w-11 place-items-center rounded-full bg-white/15 text-white"><i class="fa-solid fa-image"></i></button><button id="capture" class="grid h-20 w-20 place-items-center rounded-full border-4 border-white/70 bg-[#d8f16c] text-2xl text-[#143f30] shadow-xl"><i class="fa-solid fa-camera"></i></button><button onclick="toast('OCR / QR scan ready')" class="grid h-11 w-11 place-items-center rounded-full bg-white/15 text-white"><i class="fa-solid fa-qrcode"></i></button></div><span class="absolute bottom-5 left-5 hidden text-xs font-bold text-white sm:block"><i class="fa-solid fa-circle text-[7px] text-[#d8f16c]"></i> LIVE VIEW</span></div><div class="flex items-center justify-between bg-[#102f24] px-5 py-4 text-white"><div><p class="text-[10px] font-black uppercase tracking-widest text-[#a8bf93]">AUTO DETECTION</p><p class="mt-1 text-xs">${S.scan?'Analysis complete · review results':'Ready when you are. Frame your subject.'}</p></div><button id="analyze" class="rounded-xl bg-[#d8f16c] px-4 py-3 text-xs font-black text-[#143f30]">${S.scan?'RE-SCAN':'START AI SCAN'} <i class="fa-solid fa-arrow-right ml-2"></i></button></div></div><aside class="slide space-y-4"><div class="flex items-center justify-between"><div><p class="text-[10px] font-black uppercase tracking-[.18em] text-[#71972f]">LIVE READOUTS</p><h2 class="font-display mt-1 text-xl font-black">${isCrop?'Crop parameters':'Animal parameters'}</h2></div><span class="rounded-full bg-[#e1efbd] px-3 py-2 text-[10px] font-black text-[#4d7626]"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>AI ASSISTED</span></div><div class="space-y-2">${fs.map(frow).join('')}</div><div class="rounded-2xl border border-[#d8e8b0] bg-[#f2f8df] p-4 text-[10px] leading-relaxed text-[#6c8052]"><b class="block text-xs text-[#35551d]"><i class="fa-solid fa-shield-heart mr-2"></i>Review before saving</b>These are on-device estimates. Use +/- or sliders to correct anything the model missed.</div><button id="save" class="w-full rounded-2xl bg-[#143f30] py-4 text-sm font-black text-white shadow-lg"><i class="fa-solid fa-floppy-disk mr-2 text-[#d8f16c]"></i>SAVE FIELD RECORD</button></aside></div></section>`}
+
+function records(){return `<section class="mx-auto max-w-[1050px] p-4 sm:p-8"><div class="mb-8 flex items-end justify-between"><div><p class="text-[10px] font-black uppercase tracking-[.2em] text-[#71972f]">LOCAL DATA MANIFEST</p><h1 class="font-display mt-2 text-3xl font-black">Field records.</h1><p class="mt-2 text-sm text-slate-500">Measurements stay on this device until sync is available.</p></div><button id="export" class="rounded-xl border bg-white px-4 py-3 text-xs font-black"><i class="fa-solid fa-download mr-2"></i>Export JSON</button></div><div class="grid gap-4 sm:grid-cols-3"><div class="rounded-2xl bg-[#143f30] p-5 text-white"><small class="font-bold text-[#b7cf97]">TOTAL CAPTURES</small><strong class="mt-2 block text-3xl">${S.saved}</strong><small class="text-[#b7cf97]">Stored locally</small></div><div class="rounded-2xl bg-white p-5 shadow-sm"><small class="font-bold text-slate-400">CROP RECORDS</small><strong class="mt-2 block text-3xl">${Math.ceil(S.saved*.7)}</strong><small class="text-green-600">Ready to sync</small></div><div class="rounded-2xl bg-white p-5 shadow-sm"><small class="font-bold text-slate-400">ANIMAL RECORDS</small><strong class="mt-2 block text-3xl">${Math.floor(S.saved*.3)}</strong><small class="text-amber-600">${S.online?'Online':'Waiting for network'}</small></div></div><div class="mt-5 rounded-2xl bg-white shadow-sm"><div class="border-b p-5"><h2 class="font-display text-lg font-black">Recent captures</h2></div>${S.saved?`<div class="flex items-center gap-4 p-5"><span class="grid h-11 w-11 place-items-center rounded-xl bg-lime-50 text-[#71972f]"><i class="fa-solid fa-${S.mode=='crop'?'seedling':'cow'}"></i></span><div class="flex-1"><b class="text-sm">${S.mode=='crop'?'Crop parameter scan':'Animal biometric scan'}</b><small class="block text-[10px] text-slate-400">Green Haven Plot 04 · Just now</small></div><span class="rounded-full bg-green-100 px-3 py-1 text-[10px] font-black text-green-700">${S.online?'SYNCED':'PENDING'}</span></div>`:'<div class="p-12 text-center text-sm text-slate-400"><i class="fa-solid fa-inbox mb-3 block text-3xl text-slate-200"></i>No records yet. Start a scan to create your first capture.</div>'}</div></section>`}
+
+function guide(){return `<section class="mx-auto max-w-[1050px] p-4 sm:p-8"><p class="text-[10px] font-black uppercase tracking-[.2em] text-[#71972f]">FIELD NOTES</p><h1 class="font-display mt-2 text-3xl font-black">Measure with confidence.</h1><p class="mt-2 max-w-xl text-sm text-slate-500">Simple habits make edge AI estimates more useful. Keep your subject centered, use daylight, and review every readout before saving.</p><div class="mt-8 grid gap-4 sm:grid-cols-3">${[['camera','Good framing','Keep the full subject inside the guide box. Avoid strong backlight and motion blur.'],['ruler-combined','Use a reference','A known-size marker improves plant height, canopy and animal size estimates.'],['cloud-arrow-up','Sync later','No network? Keep working. Your captures stay in IndexedDB and retry when online.']].map(x=>`<article class="rounded-2xl bg-white p-5 shadow-sm"><span class="grid h-11 w-11 place-items-center rounded-xl bg-[#e8f2c9] text-[#648d2c]"><i class="fa-solid fa-${x[0]}"></i></span><h2 class="font-display mt-5 text-lg font-black">${x[1]}</h2><p class="mt-2 text-xs leading-relaxed text-slate-500">${x[2]}</p></article>`).join('')}</div><div class="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-xs text-amber-900"><i class="fa-solid fa-triangle-exclamation mr-2"></i><b>Prototype boundary:</b> model outputs are assistive estimates, not laboratory, veterinary or agronomic certification.</div></section>`}
+
+function bind(){ $$('.nav').forEach(b=>b.onclick=()=>{S.view=b.dataset.view;render()});
+
+$$('.mode').forEach(b=>b.onclick=()=>{S.mode=b.dataset.mode;S.scan=false;render()});
+
+$('#network')?.addEventListener('click',()=>{S.online=!S.online;toast(S.online?'Back online · sync resumed':'Offline mode enabled');render()});
+
+$('#analyze')?.addEventListener('click',()=>{S.scan=!S.scan;toast(S.scan?'Edge scan complete · review the readouts':'Scan reset');render()});
+
+$('#capture')?.addEventListener('click',()=>toast('Camera permission requested · demo overlay active'));
+$$('[data-step]').forEach(b=>b.onclick=()=>{let k=b.dataset.step;S[S.mode][k]=Math.max(0,Number(S[S.mode][k])+Number(b.dataset.dir)*(k=='bcs'?.5:1));render()});
+
+$$('[data-range]').forEach(i=>i.oninput=()=>{S[S.mode][i.dataset.range]=Number(i.value);render()});
+
+$('#save')?.addEventListener('click',async()=>{let r={mode:S.mode,metrics:S[S.mode],createdAt:new Date().toISOString(),syncStatus:S.online?'SYNCED':'PENDING'};
+if(db)await db.metrics.add(r);S.saved++;toast(S.online?'Record saved and synced':'Record saved offline · will sync later');});
+
+$('#export')?.addEventListener('click',async()=>{let d=db?await db.metrics.toArray():[];
+if(!d.length)d=[{mode:S.mode,metrics:S[S.mode]}];
+let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));a.download='fieldlens-records.json';a.click();toast('Manifest exported')})}
+
+function render(){shell(S.view=='scan'?scan():S.view=='records'?records():guide());
+if(S.model=='loading')setTimeout(()=>{S.model='ready';render()},700)}window.addEventListener('online',()=>{S.online=true;render()});
+
+window.addEventListener('offline',()=>{S.online=false;render()});
+render()})();
+</script></body>
+</html>
